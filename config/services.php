@@ -2,6 +2,15 @@
 
 return [
 
+    'payway' => [
+        'merchant_id' => env('PAYWAY_MERCHANT_ID'),
+        'api_key' => env('PAYWAY_API_KEY'),
+        'environment' => env('PAYWAY_ENVIRONMENT', 'sandbox'),
+        'api_url' => env('PAYWAY_API_URL'),
+        'expiration_minutes' => (int) env('PAYWAY_EXPIRATION_MINUTES', 5),
+        'support_email' => env('PAYWAY_SUPPORT_EMAIL'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

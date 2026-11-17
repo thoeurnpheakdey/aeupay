@@ -175,6 +175,21 @@ class PayWayService
     private function setting(string $key): ?string
     {
         $value = GatewaySetting::where('key', $key)->first()?->value;
+        if ((! is_string($value) || $value === '') && array_key_exists($key, $this->configSettings())) {
+            $value = $this->configSettings()[$key];
+        }
         return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    private function configSettings(): array
+    {
+        return [
+            'aba_merchant_id' => config('services.payway.merchant_id'),
+            'aba_api_key' => config('services.payway.api_key'),
+            'aba_environment' => config('services.payway.environment'),
+            'aba_api_url' => config('services.payway.api_url'),
+            'payment_expiration_minutes' => (string) config('services.payway.expiration_minutes'),
+            'support_email' => config('services.payway.support_email'),
+        ];
     }
 }

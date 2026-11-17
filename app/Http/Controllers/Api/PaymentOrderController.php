@@ -33,7 +33,8 @@ class PaymentOrderController extends Controller
         $data = $request->validated();
         $data['created_by'] = $request->user()->id;
         if (! isset($data['expires_at'])) {
-            $minutes = (int) (GatewaySetting::where('key', 'payment_expiration_minutes')->first()?->value ?: 30);
+            $minutes = (int) (GatewaySetting::where('key', 'payment_expiration_minutes')->first()?->value
+                ?: config('services.payway.expiration_minutes', 5));
             $data['expires_at'] = now()->addMinutes(max(1, $minutes));
         }
         $order = PaymentOrder::create($data);
