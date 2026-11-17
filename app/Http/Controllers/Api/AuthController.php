@@ -14,11 +14,20 @@ class AuthController extends Controller
 {
     public function login(Request $request, JwtService $jwt): JsonResponse
     {
-        $credentials = $request->validate(['email' => ['required', 'email'], 'password' => ['required', 'string']]);
-        $user = User::where('email', $credentials['email'])->first();
+        // Keep accepting the previous `email` payload for existing API clients.
+        $request->merge(['login' => $request->input('login', $request->input('email'))]);
+        $credentials = $request->validate([
+            'login' => ['required', 'string', 'max:255'],
+            'password' => ['required', 'string'],
+        ]);
+        $identifier = trim($credentials['login']);
+        $user = User::query()
+            ->where('email', $identifier)
+            ->orWhere('name', $identifier)
+            ->first();
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
-            throw ValidationException::withMessages(['email' => ['Invalid credentials.']]);
+            throw ValidationException::withMessages(['login' => ['Invalid username/email or password.']]);
         }
 
         return response()->json([

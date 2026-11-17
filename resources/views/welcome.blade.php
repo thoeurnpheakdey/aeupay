@@ -3,59 +3,37 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ config('app.name', 'Payment Gateway') }}</title>
+    <title>{{ config('app.name', 'AEU Payment Gateway') }}</title>
     <link rel="icon" type="image/png" sizes="64x64" href="{{ rtrim(request()->getBaseUrl(), '/') }}/images/favicon.png">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body>
-    <nav class="navbar navbar-expand-lg bg-dark navbar-dark shadow-sm">
-        <div class="container">
-            <a class="navbar-brand fw-semibold d-flex align-items-center gap-2" href="{{ rtrim(request()->getBaseUrl(), '/') ?: '/' }}">
-                <img src="{{ rtrim(request()->getBaseUrl(), '/') }}/images/aeu-logo.png" alt="Asia Euro University logo" width="38" height="38" class="object-fit-contain">
-                AEU PAYMENT GATEWAY
+<body class="home-page">
+    <header class="admin-topbar d-flex align-items-center">
+        <div class="container home-topbar-inner d-flex align-items-center">
+            <a class="brand d-flex align-items-center gap-2 text-white text-decoration-none" href="{{ rtrim(request()->getBaseUrl(), '/') ?: '/' }}">
+                <img class="navbar-brand-logo" src="{{ rtrim(request()->getBaseUrl(), '/') }}/images/aeu-logo.png" alt="Asia Euro University logo">
+                <span>AEU PAYMENT GATEWAY</span>
             </a>
-            <div class="d-flex align-items-center gap-3">
-                <span class="navbar-text d-none d-md-inline">Laravel {{ app()->version() }}</span>
-                <a class="btn btn-outline-light btn-sm" href="{{ route('login') }}">Login</a>
+            <div class="ms-auto">
+                <a class="home-login-button" href="{{ route('login') }}" aria-label="Login" title="Login">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M10 5V3h9a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-9v-2"/>
+                        <path d="M14 12H3m4-4-4 4 4 4"/>
+                    </svg>
+                </a>
             </div>
         </div>
-    </nav>
-
-    <main class="container py-4 py-md-5">
-        <div class="row justify-content-center">
-            <div class="col-lg-8">
-                <div class="card border-0 shadow-sm">
-                    <div class="card-body p-3 p-sm-4 p-md-5">
-                        <span class="badge text-bg-success mb-3">System ready</span>
-                        <h1 class="display-6 fw-bold">Payment Gateway API</h1>
-                        <p class="lead text-secondary">
-                            Laravel 12, Bootstrap 5 and MySQL are configured successfully.
-                        </p>
-                        <hr class="my-4">
-                        <div class="row g-3">
-                            <div class="col-md-4">
-                                <div class="p-3 rounded bg-light h-100">
-                                    <div class="fw-semibold">Authentication</div>
-                                    <small class="text-secondary">JWT secured API</small>
-                                </div>
-                            </div>
-                            <div class="col-md-4">
-                                <div class="p-3 rounded bg-light h-100">
-                                    <div class="fw-semibold">Payments</div>
-                                    <small class="text-secondary">Order management</small>
-                                </div>
-                            </div>
-                            <div class="col-md-4">
-                                <div class="p-3 rounded bg-light h-100">
-                                    <div class="fw-semibold">Reports</div>
-                                    <small class="text-secondary">Revenue overview</small>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+    </header>
+    <main class="home-main">
+        <div class="container">
+            <section class="app-promo app-promo-banner" aria-label="Download the AEU Mobile App">
+                <img src="{{ rtrim(request()->getBaseUrl(), '/') }}/images/aeu-mobile-banner-v2.png" alt="AEU Mobile App download banner with App Store and Google Play QR codes">
+                <div class="app-banner-marquee" aria-label="កម្មវិធីនេះមាននៅ App Store និង Play Store">
+                    <span>កម្មវិធីនេះមាននៅ App Store និង Play Store</span>
                 </div>
-            </div>
+            </section>
         </div>
     </main>
+    @include('partials.public-footer')
 </body>
 </html>

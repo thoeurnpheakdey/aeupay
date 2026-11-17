@@ -50,6 +50,22 @@ When `khqr_text` is supplied, the response includes generated `qr_photo_url`
 and `qr_code_url` values. `GET /api/payment-orders/{payment_order_id}/qr`
 returns a scannable PNG image.
 
+### PayWay KHQR checkout
+
+- `POST /api/payment-orders/{payment_order_id}/payway` generates a live PayWay KHQR checkout through the private gateway.
+- `GET /api/payment-orders/{payment_order_id}/payway/status` polls the private gateway and settles an approved payment.
+- `POST /api/payway/webhook` accepts signed PayWay notifications.
+
+Configure `aba_api_url`, `aba_payway_link`, and `aba_api_key` in Settings. The
+API URL is the private PayWay gateway, and the API key is sent as `X-API-Key`.
+The gateway creates a session containing `qr_string`, `client_id`, and an
+encrypted status token. PayWay links must use `https://link.payway.com.kh`.
+
+The optional webhook signature must be an HMAC-SHA512
+of the raw request body in `X-PayWay-Signature` or `X-Signature`. A webhook
+never settles an order by itself; the application checks PayWay again and
+matches transaction ID, local order ID, amount, and currency first.
+
 ## Payment types
 
 - `GET /api/payment-types`

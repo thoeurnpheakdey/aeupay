@@ -15,6 +15,10 @@
         </a>
         <button id="sidebar-toggle" class="topbar-icon ms-2" aria-label="Toggle sidebar" aria-expanded="true"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
         <div class="ms-auto d-flex align-items-center gap-1 pe-3">
+            <button id="theme-toggle" class="topbar-icon theme-toggle" type="button" title="Switch to dark mode" aria-label="Switch to dark mode" aria-pressed="false">
+                <svg class="theme-icon-moon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>
+                <svg class="theme-icon-sun" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
+            </button>
             <button class="topbar-icon position-relative" title="Notifications"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="position-absolute top-0 end-0 badge rounded-pill bg-dark">2</span></button>
             <div class="dropdown ms-2">
                 <button class="navbar-profile-button" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Open profile information">
@@ -32,6 +36,7 @@
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <span class="text-secondary small">Role</span><span class="badge bg-primary">Administrator</span>
                         </div>
+                        <a class="btn btn-outline-primary btn-sm w-100 mb-2" href="{{ route('profile') }}">Profile information</a>
                         <button id="logout-button" class="btn btn-outline-danger btn-sm w-100" type="button">Logout</button>
                     </div>
                 </div>
@@ -44,14 +49,12 @@
         <nav class="admin-nav">
             <a class="nav-link active" href="{{ route('dashboard') }}"><svg fill="currentColor" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8v10h-6v-6H9v6H3V11Z"/></svg><span class="nav-text">Dashboard</span></a>
             <a class="nav-link submenu-toggle" data-bs-toggle="collapse" href="#payment-menu"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3Z"/></svg><span class="nav-text">Payment</span><span class="nav-expand ms-auto">›</span></a>
-            <div class="collapse sidebar-submenu" id="payment-menu"><a href="{{ route('payment-orders') }}">Payment Orders</a><a href="{{ route('payment-orders', ['section' => 'khqr']) }}">KHQR Output</a><a href="{{ route('payment-orders', ['payment_type' => 'leave_request']) }}">សុំច្បាប់</a><a href="{{ route('payment-orders', ['payment_type' => 'parking']) }}">បង់ចំណត</a></div>
+            <div class="collapse sidebar-submenu" id="payment-menu"><a href="{{ route('payment-orders') }}">Payment Orders</a><a href="{{ route('payment-orders', ['section' => 'khqr']) }}">KHQR Output</a><a href="{{ route('payment-orders', ['payment_type' => 'leave_request']) }}">Student Permission</a><a href="{{ route('payment-orders', ['payment_type' => 'parking']) }}">Parking</a></div>
             <a class="nav-link submenu-toggle" data-bs-toggle="collapse" href="#report-menu"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 20V9M10 20V4M16 20v-7M22 20H2"/></svg><span class="nav-text">Reports</span><span class="nav-expand ms-auto">›</span></a>
             <div class="collapse sidebar-submenu" id="report-menu"><a href="{{ route('reports') }}">All Payments</a><a href="{{ route('reports', ['status' => 'draft']) }}">Draft</a><a href="{{ route('reports', ['status' => 'pending']) }}">Pending</a><a href="{{ route('reports', ['status' => 'expired']) }}">Expired / Cancelled</a><a href="{{ route('reports', ['status' => 'success']) }}">Success</a><a href="{{ route('reports', ['focus' => 'student']) }}">Student</a><a href="{{ route('reports', ['focus' => 'revenue']) }}">Revenue Stream</a></div>
             <a class="nav-link submenu-toggle" data-bs-toggle="collapse" href="#setting-menu"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 1 1-7-7 7 7 0 0 1 7 7Z"/></svg><span class="nav-text">Settings</span><span class="nav-expand ms-auto">›</span></a>
             <div class="collapse sidebar-submenu" id="setting-menu"><a href="{{ route('settings') }}#payway">PayWay Link</a><a href="{{ route('settings') }}#telegram">Telegram Bot</a></div>
         </nav>
-        <div class="sidebar-heading">Labels</div>
-        <nav class="admin-nav"><a class="nav-link" href="#"><span class="nav-dot rounded-circle bg-danger"></span><span class="nav-text">Expired</span></a><a class="nav-link" href="#"><span class="nav-dot rounded-circle bg-warning"></span><span class="nav-text">Pending</span></a><a class="nav-link" href="#"><span class="nav-dot rounded-circle bg-info"></span><span class="nav-text">Information</span></a></nav>
     </aside>
 
     <main class="admin-main"><div class="admin-content">
@@ -104,13 +107,14 @@
         }
     };
     desktopSidebar.addEventListener('change', () => { closeMenu(); document.body.classList.toggle('sidebar-collapsed', desktopSidebar.matches && localStorage.getItem('sidebar_collapsed') === 'true'); });
-    backdrop.onclick = closeMenu; sidebar.querySelectorAll('a').forEach(a => a.onclick = closeMenu);
+    backdrop.onclick = closeMenu;
+    sidebar.querySelectorAll('.sidebar-submenu a, .admin-nav > .nav-link:not(.submenu-toggle)').forEach(link => link.addEventListener('click', closeMenu));
     if (!token) return goLogin();
 
     Promise.all([api('/api/auth/me'), api('/api/reports/summary'), api('/api/payment-orders?per_page=5')]).then(async ([u, r, o]) => {
         if (!u.ok) throw new Error(); const user = await u.json(), report = r.ok ? await r.json() : {}, orders = o.ok ? await o.json() : {data: []};
         document.getElementById('navbar-name').textContent = user.name; document.getElementById('navbar-email').textContent = user.email;
-        document.getElementById('profile-avatar').textContent = user.name.charAt(0).toUpperCase(); document.getElementById('dropdown-avatar').textContent = user.name.charAt(0).toUpperCase();
+        ['profile-avatar','dropdown-avatar'].forEach(id => { const avatar=document.getElementById(id); avatar.textContent=''; if(user.profile_photo_url){const img=document.createElement('img');img.src=user.profile_photo_url;img.alt=user.name;avatar.appendChild(img)}else avatar.textContent=user.name.charAt(0).toUpperCase(); });
         const status = report.by_status || {}, usd = Number(report.revenue?.USD || 0);
         document.getElementById('total-orders').textContent = report.total_orders || 0; document.getElementById('pending-orders').textContent = status.pending || 0; document.getElementById('success-orders').textContent = status.success || 0;
         document.getElementById('total-revenue').textContent = `$${usd.toLocaleString(undefined, {minimumFractionDigits: 2})}`; document.getElementById('today-revenue').textContent = `$${usd.toLocaleString(undefined, {minimumFractionDigits: 2})}`;

@@ -23,14 +23,15 @@ class PaymentOrder extends Model
 
     protected $fillable = [
         'student_id', 'payment_type', 'amount', 'currency', 'status', 'description',
-        'khqr_text', 'qr_photo_url', 'qr_code_url', 'payment_url', 'provider_reference',
+        'khqr_text', 'qr_photo_url', 'qr_code_url', 'payment_url', 'provider_reference', 'provider_token',
         'expires_at', 'paid_at', 'metadata', 'created_by',
     ];
 
-    protected $hidden = ['student_id_hash'];
+    protected $hidden = ['student_id_hash', 'provider_token'];
 
     protected $casts = [
         'student_id' => 'encrypted',
+        'provider_token' => 'encrypted',
         'amount' => 'decimal:2',
         'expires_at' => 'datetime',
         'paid_at' => 'datetime',

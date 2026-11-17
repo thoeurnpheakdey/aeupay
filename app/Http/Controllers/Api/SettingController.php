@@ -10,13 +10,13 @@ use Illuminate\Http\Request;
 class SettingController extends Controller
 {
     private const ALLOWED = [
-        'aba_merchant_id', 'aba_api_url', 'aba_api_key', 'aba_public_key', 'aba_private_key',
+        'aba_merchant_id', 'aba_api_url', 'aba_api_key', 'aba_public_key', 'aba_private_key', 'aba_webhook_secret',
         'aba_webhook_url', 'aba_payway_link', 'aba_environment', 'payment_expiration_minutes',
         'default_currency', 'system_name', 'support_email', 'telegram_bot_token',
         'telegram_chat_id', 'telegram_enabled',
     ];
 
-    private const SECRETS = ['aba_api_key', 'aba_private_key', 'telegram_bot_token'];
+    private const SECRETS = ['aba_api_key', 'aba_private_key', 'aba_webhook_secret', 'telegram_bot_token'];
 
     public function index(): JsonResponse
     {
@@ -38,6 +38,14 @@ class SettingController extends Controller
             abort_unless(in_array($key, self::ALLOWED, true), 422, "Unsupported setting: {$key}");
             if ($value === '********') {
                 continue;
+            }
+            if ($key === 'aba_payway_link' && $value) {
+                $url = parse_url($value);
+                abort_unless(
+                    ($url['scheme'] ?? null) === 'https' && strtolower((string) ($url['host'] ?? '')) === 'link.payway.com.kh',
+                    422,
+                    'The PayWay link must be a secure https://link.payway.com.kh URL.'
+                );
             }
             GatewaySetting::updateOrCreate(['key' => $key], ['value' => $value, 'is_secret' => in_array($key, self::SECRETS, true)]);
         }
