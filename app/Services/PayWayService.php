@@ -64,7 +64,7 @@ class PayWayService
             'provider_reference' => $transactionId,
             'provider_token' => null,
             'khqr_text' => $qrString,
-            'payment_url' => null,
+            'payment_url' => $this->setting('aba_payway_link'),
             'expires_at' => now()->addMinutes($lifetime),
             'metadata' => array_merge($order->metadata ?? [], Arr::whereNotNull([
                 'payway_qr_image' => data_get($body, 'qrImage'),
@@ -115,6 +115,7 @@ class PayWayService
             'qr_code' => data_get($order->metadata, 'payway_qr_image') ?: url('/api/payment-orders/'.$order->payment_order_id.'/qr'),
             'qr_string' => $order->khqr_text,
             'deeplink' => data_get($order->metadata, 'payway_deeplink'),
+            'payment_url' => $order->payment_url,
             'expires_at' => $order->expires_at?->toIso8601String(),
             'status_url' => url('/api/payment-orders/'.$order->payment_order_id.'/payway/status'),
         ];

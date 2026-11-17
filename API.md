@@ -61,6 +61,9 @@ The API base URL can remain empty to use ABA's official sandbox or production
 endpoint. Requests are signed with HMAC-SHA512. The production server domain or
 IP must be whitelisted by ABA PayWay.
 
+`aba_payway_link` stores the secure `https://link.payway.com.kh/...` merchant
+link and exposes it as the optional Open PayWay action alongside the generated QR.
+
 A webhook never settles an order by itself. The application always checks
 PayWay again and matches transaction ID, amount, and currency first.
 
