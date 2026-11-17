@@ -63,6 +63,9 @@ IP must be whitelisted by ABA PayWay.
 
 `aba_payway_link` stores the secure `https://link.payway.com.kh/...` merchant
 link and exposes it as the optional Open PayWay action alongside the generated QR.
+When Merchant ID/API key are not configured, the application generates a QR
+containing this PayWay Link. Link-only payments require manual confirmation;
+the application never marks them paid without a verified provider response.
 
 A webhook never settles an order by itself. The application always checks
 PayWay again and matches transaction ID, amount, and currency first.

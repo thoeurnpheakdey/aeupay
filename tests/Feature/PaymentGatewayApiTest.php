@@ -184,6 +184,33 @@ class PaymentGatewayApiTest extends TestCase
         $this->assertSame('success', PaymentOrder::where('payment_order_id', $orderId)->firstOrFail()->status);
     }
 
+    public function test_payway_link_can_generate_a_manual_payment_qr_without_api_credentials(): void
+    {
+        Http::fake();
+        GatewaySetting::create(['key' => 'aba_payway_link', 'value' => 'https://link.payway.com.kh/AEUTEST']);
+
+        $user = User::factory()->create(['password' => 'secret-password']);
+        $token = $this->postJson('/api/auth/login', [
+            'email' => $user->email,
+            'password' => 'secret-password',
+        ])->json('access_token');
+        $orderId = $this->withToken($token)->postJson('/api/payment-orders', [
+            'student_id' => 'LINK-QR-100',
+            'payment_type' => 'parking',
+            'amount' => 1,
+            'currency' => 'USD',
+        ])->json('payment_order_id');
+
+        $this->withToken($token)->postJson('/api/payment-orders/'.$orderId.'/payway')
+            ->assertOk()
+            ->assertJsonPath('status', 'pending')
+            ->assertJsonPath('qr_string', 'https://link.payway.com.kh/AEUTEST')
+            ->assertJsonPath('payment_url', 'https://link.payway.com.kh/AEUTEST')
+            ->assertJsonPath('verification_mode', 'manual');
+
+        Http::assertNothingSent();
+    }
+
     public function test_user_can_update_profile_and_manage_profile_image(): void
     {
         Storage::fake('public');

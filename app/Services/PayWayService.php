@@ -14,6 +14,10 @@ class PayWayService
 {
     public function createCheckout(PaymentOrder $order): array
     {
+        if (! $this->setting('aba_merchant_id') || ! $this->setting('aba_api_key')) {
+            return $this->createLinkCheckout($order);
+        }
+
         $merchantId = $this->requiredSetting('aba_merchant_id', 'ABA PayWay Merchant ID');
         $apiKey = $this->requiredSetting('aba_api_key', 'ABA PayWay API key');
         $transactionId = substr(str_replace('-', '', $order->payment_order_id), 0, 20);
@@ -118,7 +122,28 @@ class PayWayService
             'payment_url' => $order->payment_url,
             'expires_at' => $order->expires_at?->toIso8601String(),
             'status_url' => url('/api/payment-orders/'.$order->payment_order_id.'/payway/status'),
+            'verification_mode' => $order->provider_reference ? 'automatic' : 'manual',
         ];
+    }
+
+    private function createLinkCheckout(PaymentOrder $order): array
+    {
+        $paymentLink = $this->requiredSetting('aba_payway_link', 'ABA PayWay Link');
+        $minutes = max(1, min(30, (int) ($this->setting('payment_expiration_minutes') ?: 5)));
+        $metadata = $order->metadata ?? [];
+        unset($metadata['payway_qr_image'], $metadata['payway_deeplink'], $metadata['payway_trace_id']);
+
+        $order->update([
+            'status' => 'pending',
+            'provider_reference' => null,
+            'provider_token' => null,
+            'khqr_text' => $paymentLink,
+            'payment_url' => $paymentLink,
+            'expires_at' => now()->addMinutes($minutes),
+            'metadata' => array_merge($metadata, ['payway_mode' => 'link']),
+        ]);
+
+        return $this->checkoutPayload($order->fresh());
     }
 
     private function settle(PaymentOrder $order, array $payload): void
