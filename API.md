@@ -52,19 +52,17 @@ returns a scannable PNG image.
 
 ### PayWay KHQR checkout
 
-- `POST /api/payment-orders/{payment_order_id}/payway` generates a live PayWay KHQR checkout through the private gateway.
-- `GET /api/payment-orders/{payment_order_id}/payway/status` polls the private gateway and settles an approved payment.
-- `POST /api/payway/webhook` accepts signed PayWay notifications.
+- `POST /api/payment-orders/{payment_order_id}/payway` calls ABA's official QR API and returns a live KHQR.
+- `GET /api/payment-orders/{payment_order_id}/payway/status` calls ABA's signed Check Transaction API and settles an approved payment.
+- `POST /api/payway/webhook` accepts ABA payment notifications as verification triggers.
 
-Configure `aba_api_url`, `aba_payway_link`, and `aba_api_key` in Settings. The
-API URL is the private PayWay gateway, and the API key is sent as `X-API-Key`.
-The gateway creates a session containing `qr_string`, `client_id`, and an
-encrypted status token. PayWay links must use `https://link.payway.com.kh`.
+Configure `aba_merchant_id`, `aba_api_key`, and `aba_environment` in Settings.
+The API base URL can remain empty to use ABA's official sandbox or production
+endpoint. Requests are signed with HMAC-SHA512. The production server domain or
+IP must be whitelisted by ABA PayWay.
 
-The optional webhook signature must be an HMAC-SHA512
-of the raw request body in `X-PayWay-Signature` or `X-Signature`. A webhook
-never settles an order by itself; the application checks PayWay again and
-matches transaction ID, local order ID, amount, and currency first.
+A webhook never settles an order by itself. The application always checks
+PayWay again and matches transaction ID, amount, and currency first.
 
 ## Payment types
 

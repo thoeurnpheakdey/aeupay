@@ -14,48 +14,63 @@ class PayWayService
 {
     public function createCheckout(PaymentOrder $order): array
     {
-        $gateway = $this->setting('aba_api_url');
-        $paymentLink = $this->setting('aba_payway_link');
-        if (! $gateway || ! $paymentLink) {
-            throw new RuntimeException('PayWay API URL and payment link must be configured first.');
-        }
+        $merchantId = $this->requiredSetting('aba_merchant_id', 'ABA PayWay Merchant ID');
+        $apiKey = $this->requiredSetting('aba_api_key', 'ABA PayWay API key');
+        $transactionId = substr(str_replace('-', '', $order->payment_order_id), 0, 20);
+        $amount = $order->currency === 'KHR' ? (string) round((float) $order->amount) : number_format((float) $order->amount, 2, '.', '');
+        $lifetime = max(1, min(30, (int) now()->diffInMinutes($order->expires_at, false)));
+        $items = base64_encode(json_encode([[
+            'name' => $order->description ?: str_replace('_', ' ', $order->payment_type),
+            'quantity' => 1,
+            'price' => $amount,
+        ]], JSON_UNESCAPED_SLASHES));
 
-        $response = $this->client()->post(rtrim($gateway, '/').'/api/create-tran', [
-            'amount' => number_format((float) $order->amount, 2, '.', ''),
+        // Field order follows the official ABA QR API request contract.
+        $payload = [
+            'req_time' => gmdate('YmdHis'),
+            'merchant_id' => $merchantId,
+            'tran_id' => $transactionId,
+            'first_name' => 'AEU',
+            'last_name' => 'Student',
+            'email' => (string) ($this->setting('support_email') ?: ''),
+            'phone' => '',
+            'amount' => $amount,
+            'purchase_type' => 'purchase',
+            'payment_option' => 'abapay_khqr',
+            'items' => $items,
             'currency' => $order->currency,
-            'payment_link' => $paymentLink,
-            'expires_in_minutes' => max(1, now()->diffInMinutes($order->expires_at, false)),
-        ]);
+            'callback_url' => base64_encode(url('/api/payway/webhook')),
+            'return_deeplink' => null,
+            'custom_fields' => null,
+            'return_params' => json_encode(['order_id' => $order->payment_order_id], JSON_UNESCAPED_SLASHES),
+            'payout' => null,
+            'lifetime' => $lifetime,
+            'qr_image_template' => 'template3_color',
+        ];
+        $payload['hash'] = $this->hash($payload, $apiKey);
 
-        if (! $response->successful()) {
-            throw new RuntimeException('PayWay rejected the checkout request (HTTP '.$response->status().').');
+        $response = $this->client()->post($this->baseUrl().'/api/payment-gateway/v1/payments/generate-qr', $payload);
+        $body = $response->json() ?: [];
+        if (! $response->successful() || (string) data_get($body, 'status.code') !== '0') {
+            throw new RuntimeException(data_get($body, 'status.message') ?: 'ABA PayWay rejected the QR request (HTTP '.$response->status().').');
+        }
+        $qrString = data_get($body, 'qrString');
+        if (! is_string($qrString) || $qrString === '') {
+            throw new RuntimeException('ABA PayWay returned an incomplete QR response.');
         }
 
-        $payload = $response->json() ?: [];
-        if (($payload['success'] ?? false) !== true) {
-            throw new RuntimeException($payload['error'] ?? 'PayWay gateway request failed.');
-        }
-        $clientId = data_get($payload, 'client_id');
-        $token = data_get($payload, 'token');
-        $qrString = data_get($payload, 'qr_string');
-        if (! $clientId || ! $token || ! $qrString) {
-            throw new RuntimeException('PayWay returned an incomplete checkout.');
-        }
-
-        $expires = (int) ($payload['expire_in'] ?? 300);
-        $expiresAt = $expires > 1000000000 ? now()->setTimestamp($expires) : now()->addSeconds(max(1, $expires));
-
-        $metadata = array_merge($order->metadata ?? [], Arr::whereNotNull([
-            'payway_deeplink' => data_get($payload, 'deeplink') ?? data_get($payload, 'abapay_deeplink'),
-        ]));
         $order->update([
             'status' => 'pending',
-            'provider_reference' => $clientId,
-            'provider_token' => $token,
+            'provider_reference' => $transactionId,
+            'provider_token' => null,
             'khqr_text' => $qrString,
-            'payment_url' => $paymentLink,
-            'expires_at' => $expiresAt,
-            'metadata' => $metadata,
+            'payment_url' => null,
+            'expires_at' => now()->addMinutes($lifetime),
+            'metadata' => array_merge($order->metadata ?? [], Arr::whereNotNull([
+                'payway_qr_image' => data_get($body, 'qrImage'),
+                'payway_deeplink' => data_get($body, 'abapay_deeplink'),
+                'payway_trace_id' => data_get($body, 'status.trace_id'),
+            ])),
         ]);
 
         return $this->checkoutPayload($order->fresh());
@@ -63,36 +78,29 @@ class PayWayService
 
     public function check(PaymentOrder $order): array
     {
-        if ($order->status === 'success') {
-            return ['status' => 'paid', 'order' => $order];
-        }
+        if ($order->status === 'success') return ['status' => 'paid', 'order' => $order];
         if ($order->expires_at?->isPast()) {
             $order->update(['status' => 'expired']);
-
             return ['status' => 'expired', 'order' => $order->fresh()];
         }
-        if (! $order->provider_reference || ! $order->provider_token) {
-            return ['status' => $order->status, 'order' => $order];
-        }
+        if (! $order->provider_reference) return ['status' => $order->status, 'order' => $order];
 
-        $gateway = $this->setting('aba_api_url');
-        if (! $gateway) {
-            throw new RuntimeException('PayWay API URL is not configured.');
-        }
-        $response = $this->client()->post(rtrim($gateway, '/').'/api/check-payment-status', [
-            'client_id' => $order->provider_reference,
-            'token' => $order->provider_token,
-        ]);
-        if (! $response->successful()) {
-            throw new RuntimeException('PayWay status check failed (HTTP '.$response->status().').');
-        }
-        $payload = $response->json() ?: [];
-        if (! $this->isPaid($payload)) {
-            return ['status' => 'pending', 'order' => $order];
-        }
+        $payload = [
+            'req_time' => gmdate('YmdHis'),
+            'merchant_id' => $this->requiredSetting('aba_merchant_id', 'ABA PayWay Merchant ID'),
+            'tran_id' => $order->provider_reference,
+        ];
+        $payload['hash'] = $this->hash($payload, $this->requiredSetting('aba_api_key', 'ABA PayWay API key'));
+        $response = $this->client()->post($this->baseUrl().'/api/payment-gateway/v1/payments/check-transaction-2', $payload);
+        $body = $response->json() ?: [];
+        if (! $response->successful()) throw new RuntimeException('ABA PayWay status check failed (HTTP '.$response->status().').');
 
-        $this->settle($order, $payload);
+        $approved = (string) data_get($body, 'status.code') === '00'
+            && (int) data_get($body, 'data.payment_status_code', -1) === 0
+            && strtoupper((string) data_get($body, 'data.payment_status')) === 'APPROVED';
+        if (! $approved) return ['status' => 'pending', 'order' => $order];
 
+        $this->settle($order, $body);
         return ['status' => 'paid', 'order' => $order->fresh()];
     }
 
@@ -100,14 +108,13 @@ class PayWayService
     {
         return [
             'order_id' => $order->payment_order_id,
-            'client_id' => $order->provider_reference,
+            'tran_id' => $order->provider_reference,
             'amount' => $order->amount,
             'currency' => $order->currency,
             'status' => $order->status,
-            'qr_code' => $order->khqr_text ? url('/api/payment-orders/'.$order->payment_order_id.'/qr') : $order->qr_code_url,
+            'qr_code' => data_get($order->metadata, 'payway_qr_image') ?: url('/api/payment-orders/'.$order->payment_order_id.'/qr'),
             'qr_string' => $order->khqr_text,
             'deeplink' => data_get($order->metadata, 'payway_deeplink'),
-            'payment_url' => $order->payment_url,
             'expires_at' => $order->expires_at?->toIso8601String(),
             'status_url' => url('/api/payment-orders/'.$order->payment_order_id.'/payway/status'),
         ];
@@ -115,62 +122,58 @@ class PayWayService
 
     private function settle(PaymentOrder $order, array $payload): void
     {
-        $data = is_array($payload['data'] ?? null) ? $payload['data'] : $payload;
-        $amount = $data['amount'] ?? $data['paid_amount'] ?? null;
-        $currency = strtoupper((string) ($data['currency'] ?? ''));
-
+        $transaction = (string) data_get($payload, 'status.tran_id');
+        $amount = data_get($payload, 'data.original_amount', data_get($payload, 'data.total_amount'));
+        $currency = strtoupper((string) data_get($payload, 'data.payment_currency'));
         $mismatches = [];
-        if (! is_numeric($amount) || abs((float) $amount - (float) $order->amount) > 0.00001) {
-            $mismatches[] = 'amount';
-        }
-        if ($currency !== strtoupper($order->currency)) {
-            $mismatches[] = 'currency';
-        }
-        if ($mismatches !== []) {
-            throw new RuntimeException('PayWay confirmation does not match this payment order ('.implode(', ', $mismatches).').');
-        }
+        if ($transaction !== (string) $order->provider_reference) $mismatches[] = 'transaction';
+        if (! is_numeric($amount) || abs((float) $amount - (float) $order->amount) > 0.00001) $mismatches[] = 'amount';
+        if ($currency !== strtoupper($order->currency)) $mismatches[] = 'currency';
+        if ($mismatches !== []) throw new RuntimeException('ABA PayWay confirmation does not match this payment order ('.implode(', ', $mismatches).').');
 
-        DB::transaction(function () use ($order, $data): void {
+        DB::transaction(function () use ($order, $payload): void {
             $locked = PaymentOrder::lockForUpdate()->findOrFail($order->id);
-            if ($locked->status === 'success') {
-                return;
-            }
-            if ($locked->status !== 'pending' || $locked->expires_at?->isPast()) {
-                throw new RuntimeException('This PayWay checkout is no longer active.');
-            }
+            if ($locked->status === 'success') return;
+            if ($locked->status !== 'pending' || $locked->expires_at?->isPast()) throw new RuntimeException('This ABA PayWay checkout is no longer active.');
             $locked->update([
                 'status' => 'success',
                 'paid_at' => now(),
                 'metadata' => array_merge($locked->metadata ?? [], Arr::whereNotNull([
-                    'payway_payment_id' => $data['payment_id'] ?? null,
-                    'payway_receipt_reference' => $data['reference'] ?? null,
+                    'payway_apv' => data_get($payload, 'data.apv'),
+                    'payway_transaction_date' => data_get($payload, 'data.transaction_date'),
                 ])),
             ]);
         }, 3);
     }
 
-    private function isPaid(array $payload): bool
+    private function hash(array $payload, string $apiKey): string
     {
-        $status = strtolower((string) (data_get($payload, 'data.action') ?? data_get($payload, 'action') ?? data_get($payload, 'data.status') ?? data_get($payload, 'status')));
-        $approved = filter_var($payload['approved'] ?? $payload['isPaid'] ?? $payload['is_paid'] ?? false, FILTER_VALIDATE_BOOLEAN);
-
-        return $approved && in_array($status, ['paid', 'approved', 'success'], true);
+        $value = implode('', array_map(static fn ($item) => $item === null ? '' : (string) $item, $payload));
+        return base64_encode(hash_hmac('sha512', $value, $apiKey, true));
     }
 
     private function client(): PendingRequest
     {
-        $client = Http::acceptJson()->timeout(20);
-        if ($key = $this->setting('aba_api_key')) {
-            $client = $client->withHeaders(['X-API-Key' => $key]);
-        }
+        return Http::acceptJson()->asJson()->connectTimeout(10)->timeout(30)
+            ->withHeaders(['Referer' => rtrim((string) config('app.url'), '/').'/']);
+    }
 
-        return $client;
+    private function baseUrl(): string
+    {
+        if ($configured = $this->setting('aba_api_url')) return rtrim($configured, '/');
+        return $this->setting('aba_environment') === 'production'
+            ? 'https://checkout.payway.com.kh'
+            : 'https://checkout-sandbox.payway.com.kh';
+    }
+
+    private function requiredSetting(string $key, string $label): string
+    {
+        return $this->setting($key) ?: throw new RuntimeException($label.' is not configured.');
     }
 
     private function setting(string $key): ?string
     {
         $value = GatewaySetting::where('key', $key)->first()?->value;
-
         return is_string($value) && $value !== '' ? $value : null;
     }
 }

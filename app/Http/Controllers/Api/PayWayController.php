@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\GatewaySetting;
 use App\Models\PaymentOrder;
 use App\Services\PayWayService;
 use Illuminate\Http\JsonResponse;
@@ -39,13 +38,11 @@ class PayWayController extends Controller
 
     public function webhook(Request $request, PayWayService $payWay): JsonResponse
     {
-        $secret = GatewaySetting::where('key', 'aba_webhook_secret')->first()?->value;
-        $signature = preg_replace('/^sha512=/i', '', (string) ($request->header('X-PayWay-Signature') ?: $request->header('X-Signature')));
-        if (! $secret || ! $signature || ! hash_equals(hash_hmac('sha512', $request->getContent(), $secret), $signature)) {
-            return response()->json(['message' => 'Invalid webhook signature.'], 401);
-        }
-
-        $transaction = data_get($request->json()->all(), 'data.tran_id') ?? $request->json('tran_id');
+        // ABA's callback is only a trigger. Settlement always requires a fresh,
+        // signed server-to-server Check Transaction response from PayWay.
+        $transaction = data_get($request->all(), 'data.tran_id')
+            ?? $request->input('tran_id')
+            ?? $request->input('transaction_id');
         $order = PaymentOrder::where('provider_reference', $transaction)->first();
         if (! $order) {
             return response()->json(['message' => 'Order not found.'], 404);

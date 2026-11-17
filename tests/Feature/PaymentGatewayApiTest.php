@@ -128,26 +128,26 @@ class PaymentGatewayApiTest extends TestCase
     public function test_payway_checkout_generation_and_verified_settlement_work(): void
     {
         Http::fake([
-            'https://gateway.test/api/create-tran' => Http::response([
-                'success' => true,
-                'client_id' => 'client-123',
-                'token' => 'secret-payment-token',
-                'qr_string' => '000201010212TESTKHQR6304ABCD',
-                'expire_in' => 600,
+            'https://gateway.test/api/payment-gateway/v1/payments/generate-qr' => Http::response([
+                'qrString' => '000201010212TESTKHQR6304ABCD',
+                'qrImage' => 'data:image/png;base64,TEST',
+                'abapay_deeplink' => 'abamobilebank://ababank.com?type=payway&qrcode=TEST',
+                'status' => ['code' => '0', 'message' => 'Success.', 'trace_id' => 'trace-100'],
             ]),
-            'https://gateway.test/api/check-payment-status' => fn ($request) => Http::response([
-                'success' => true,
-                'approved' => true,
+            'https://gateway.test/api/payment-gateway/v1/payments/check-transaction-2' => fn ($request) => Http::response([
                 'data' => [
-                    'action' => 'approved',
-                    'amount' => '10.00',
-                    'currency' => 'USD',
+                    'payment_status_code' => 0,
+                    'payment_status' => 'APPROVED',
+                    'original_amount' => 10,
+                    'payment_currency' => 'USD',
+                    'apv' => '753786',
                 ],
+                'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => $request['tran_id']],
             ]),
         ]);
 
         GatewaySetting::create(['key' => 'aba_api_url', 'value' => 'https://gateway.test']);
-        GatewaySetting::create(['key' => 'aba_payway_link', 'value' => 'https://link.payway.com.kh/TEST']);
+        GatewaySetting::create(['key' => 'aba_merchant_id', 'value' => 'aeu.sandbox']);
         GatewaySetting::create(['key' => 'aba_api_key', 'value' => 'server-secret', 'is_secret' => true]);
 
         $user = User::factory()->create(['password' => 'secret-password']);
@@ -159,26 +159,28 @@ class PaymentGatewayApiTest extends TestCase
             'currency' => 'USD',
         ])->json('payment_order_id');
 
-        $this->withToken($token)->postJson('/api/payment-orders/'.$orderId.'/payway')
+        $checkout = $this->withToken($token)->postJson('/api/payment-orders/'.$orderId.'/payway')
             ->assertOk()
-            ->assertJsonPath('client_id', 'client-123')
             ->assertJsonPath('status', 'pending')
-            ->assertJsonMissingPath('provider_token');
+            ->assertJsonPath('qr_string', '000201010212TESTKHQR6304ABCD')
+            ->assertJsonPath('deeplink', 'abamobilebank://ababank.com?type=payway&qrcode=TEST');
 
-        Http::assertSent(fn ($request) => $request->url() === 'https://gateway.test/api/create-tran'
-            && $request['payment_link'] === 'https://link.payway.com.kh/TEST'
+        Http::assertSent(fn ($request) => $request->url() === 'https://gateway.test/api/payment-gateway/v1/payments/generate-qr'
+            && $request['merchant_id'] === 'aeu.sandbox'
+            && $request['payment_option'] === 'abapay_khqr'
             && $request['amount'] === '10.00'
-            && $request->hasHeader('X-API-Key', 'server-secret'));
+            && $request['hash'] !== '');
 
         $payment = PaymentOrder::where('payment_order_id', $orderId)->firstOrFail();
-        $this->assertSame('secret-payment-token', $payment->provider_token);
-        $this->assertNotSame('secret-payment-token', $payment->getRawOriginal('provider_token'));
+        $this->assertSame($checkout->json('tran_id'), $payment->provider_reference);
+        $this->assertNull($payment->provider_token);
 
         $this->withToken($token)->getJson('/api/payment-orders/'.$orderId.'/payway/status')
             ->assertOk()->assertJsonPath('status', 'paid');
-        Http::assertSent(fn ($request) => $request->url() === 'https://gateway.test/api/check-payment-status'
-            && $request['client_id'] === 'client-123'
-            && $request['token'] === 'secret-payment-token');
+        Http::assertSent(fn ($request) => $request->url() === 'https://gateway.test/api/payment-gateway/v1/payments/check-transaction-2'
+            && $request['merchant_id'] === 'aeu.sandbox'
+            && $request['tran_id'] === $payment->provider_reference
+            && $request['hash'] !== '');
         $this->assertSame('success', PaymentOrder::where('payment_order_id', $orderId)->firstOrFail()->status);
     }
 
