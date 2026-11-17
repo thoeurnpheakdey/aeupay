@@ -13,7 +13,7 @@
         <div class="khqr-card-header"><span>KHQR</span></div><div class="card-body p-4 p-md-5 text-center">
         <p class="text-secondary mb-1">Payment order</p><code>{{ $order->external_order_id ?: $order->payment_order_id }}</code>
         <h1 class="khqr-amount">{{ number_format((float) $order->amount, $order->currency === 'KHR' ? 0 : 2) }} {{ $order->currency }}</h1>
-        <div class="khqr-qr-wrap"><img class="khqr-qr-image" src="{{ route('checkout.qr', ['payment_order' => $order, 'token' => $token]) }}" alt="Payment QR code"><span class="khqr-center-logo"><img src="{{ rtrim(request()->getBaseUrl(), '/') }}/images/aeu-logo.png" alt="AEU"></span></div>
+        <div class="khqr-qr-wrap"><img class="khqr-qr-image" src="{{ route('checkout.qr', ['payment_order' => $order, 'token' => $token]) }}" alt="Payment QR code"></div>
         <p class="text-secondary mt-3 mb-2">Scan this QR code with your banking app.</p>
         @if($order->payment_url)<a class="btn btn-primary" href="{{ $order->payment_url }}" target="_blank" rel="noopener">Open PayWay</a>@endif
         <div id="payment-status" class="alert alert-info mt-4 mb-0">Waiting for payment confirmation...</div>
