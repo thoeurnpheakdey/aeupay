@@ -22,12 +22,13 @@ class PaymentOrder extends Model
     ];
 
     protected $fillable = [
+        'gateway_client_id', 'external_order_id', 'checkout_token_hash', 'callback_url', 'success_url', 'cancel_url',
         'student_id', 'payment_type', 'amount', 'currency', 'status', 'description',
         'khqr_text', 'qr_photo_url', 'qr_code_url', 'payment_url', 'provider_reference', 'provider_token',
         'expires_at', 'paid_at', 'metadata', 'created_by',
     ];
 
-    protected $hidden = ['student_id_hash', 'provider_token'];
+    protected $hidden = ['student_id_hash', 'provider_token', 'checkout_token_hash'];
 
     protected $casts = [
         'student_id' => 'encrypted',
@@ -55,6 +56,8 @@ class PaymentOrder extends Model
     {
         return 'payment_order_id';
     }
+
+    public function gatewayClient() { return $this->belongsTo(GatewayClient::class); }
 
     public function scopeFilter(Builder $query, array $filters): Builder
     {

@@ -170,6 +170,39 @@ class PayWayService
                 ])),
             ]);
         }, 3);
+
+        $this->notifyClient($order->fresh());
+    }
+
+    public function notifyClient(PaymentOrder $order): void
+    {
+        $client = $order->gatewayClient;
+        $callbackUrl = $order->callback_url ?: $client?->callback_url;
+        if (! $client || ! $callbackUrl || ! $client->webhook_secret) return;
+
+        $payload = [
+            'event' => 'payment.success',
+            'payment_order_id' => $order->payment_order_id,
+            'external_order_id' => $order->external_order_id,
+            'status' => $order->status,
+            'amount' => (string) $order->amount,
+            'currency' => $order->currency,
+            'paid_at' => $order->paid_at?->toIso8601String(),
+        ];
+        $json = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $signature = hash_hmac('sha512', $json, $client->webhook_secret);
+
+        try {
+            $response = Http::acceptJson()->asJson()->timeout(15)->retry(3, 250, throw: false)
+                ->withHeaders(['X-AEUPay-Signature' => $signature, 'X-AEUPay-Event' => 'payment.success'])
+                ->withBody($json, 'application/json')->post($callbackUrl);
+            $order->update(['metadata' => array_merge($order->metadata ?? [], [
+                'client_callback_status' => $response->status(),
+                'client_callback_at' => now()->toIso8601String(),
+            ])]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     private function hash(array $payload, string $apiKey): string

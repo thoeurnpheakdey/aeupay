@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\PaymentOrderRequest;
 use App\Models\GatewaySetting;
 use App\Models\PaymentOrder;
+use App\Services\PayWayService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -51,7 +52,7 @@ class PaymentOrderController extends Controller
         return response()->json($paymentOrder);
     }
 
-    public function update(PaymentOrderRequest $request, PaymentOrder $paymentOrder): JsonResponse
+    public function update(PaymentOrderRequest $request, PaymentOrder $paymentOrder, PayWayService $payWay): JsonResponse
     {
         $data = $request->validated();
         if (($data['status'] ?? null) === 'success' && ! $paymentOrder->paid_at) {
@@ -61,6 +62,9 @@ class PaymentOrderController extends Controller
         if (array_key_exists('khqr_text', $data) && $paymentOrder->khqr_text) {
             $qrUrl = $request->getSchemeAndHttpHost().rtrim($request->getBaseUrl(), '/').'/api/payment-orders/'.$paymentOrder->payment_order_id.'/qr';
             $paymentOrder->update(['qr_photo_url' => $qrUrl, 'qr_code_url' => $qrUrl]);
+        }
+        if (($data['status'] ?? null) === 'success' && $paymentOrder->gateway_client_id) {
+            $payWay->notifyClient($paymentOrder->fresh());
         }
 
         return response()->json($paymentOrder->fresh());

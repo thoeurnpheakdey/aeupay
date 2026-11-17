@@ -6,7 +6,6 @@ All endpoints return JSON. Protected endpoints require:
 Authorization: Bearer <access_token>
 Accept: application/json
 ```
-
 ## Authentication
 
 - `POST /api/auth/login` — body: `email`, `password`
@@ -105,3 +104,43 @@ php artisan db:seed
 ```
 
 Remove `ADMIN_PASSWORD` from `.env` after the account is created.
+# Private Gateway API
+
+AEUPay is a private central payment gateway. Create one API client per trusted external system from **Admin → Settings → API Integrations**. The API key and webhook secret are displayed once. Never put either value in browser-side code.
+
+## Create a payment order
+
+`POST /api/v1/payment-orders` with header `X-API-Key: aeu_...`
+
+```json
+{
+  "external_order_id": "LEAVE-2026-001",
+  "student_id": "STU-001",
+  "payment_type": "leave_request",
+  "amount": 2.50,
+  "currency": "USD",
+  "description": "Student leave request fee"
+}
+```
+
+The response contains `payment_order_id`, `checkout_url`, and `qr_url`. Redirect the user to `checkout_url`. Repeating the same `external_order_id` for the same API client is idempotent and does not create another payment.
+
+## Check status
+
+`GET /api/v1/payment-orders/{payment_order_id}` with the same `X-API-Key` header. A client can only read its own orders.
+
+## Signed payment callback
+
+After a payment succeeds, AEUPay sends JSON to the configured callback URL. Verify `X-AEUPay-Signature` as a lowercase HMAC-SHA512 hex digest of the exact raw request body using the client's webhook secret. The event name is also sent in `X-AEUPay-Event`.
+
+```json
+{
+  "event": "payment.success",
+  "payment_order_id": "...",
+  "external_order_id": "LEAVE-2026-001",
+  "status": "success",
+  "amount": "2.50",
+  "currency": "USD",
+  "paid_at": "2026-11-17T16:00:00+07:00"
+}
+```

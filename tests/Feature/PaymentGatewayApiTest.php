@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\GatewaySetting;
+use App\Models\GatewayClient;
 use App\Models\PaymentOrder;
 use App\Models\PaymentType;
 use App\Models\User;
@@ -102,6 +103,42 @@ class PaymentGatewayApiTest extends TestCase
         $setting = GatewaySetting::firstOrFail();
         $this->assertSame('top-secret', $setting->value);
         $this->assertNotSame('top-secret', $setting->getRawOriginal('value'));
+    }
+
+    public function test_private_system_can_create_idempotent_token_protected_checkout(): void
+    {
+        $user = User::factory()->create(['password' => 'secret-password']);
+        $adminToken = $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'secret-password'])->json('access_token');
+        GatewaySetting::create(['key' => 'aba_payway_link', 'value' => 'https://link.payway.com.kh/aeu']);
+
+        $clientResponse = $this->withToken($adminToken)->postJson('/api/gateway-clients', [
+            'name' => 'Student Services',
+            'code' => 'student_services',
+            'callback_url' => 'https://student.example/api/payment-callback',
+            'success_url' => 'https://student.example/payment/success',
+        ])->assertCreated()->assertJsonStructure(['client', 'api_key', 'webhook_secret']);
+
+        $apiKey = $clientResponse->json('api_key');
+        $this->assertNotSame($apiKey, GatewayClient::firstOrFail()->api_key_hash);
+        $this->postJson('/api/v1/payment-orders', [])->assertUnauthorized();
+
+        $payload = [
+            'external_order_id' => 'LEAVE-2026-001',
+            'student_id' => 'STU-001',
+            'payment_type' => 'leave_request',
+            'amount' => 2.50,
+            'currency' => 'USD',
+        ];
+        $created = $this->withHeader('X-API-Key', $apiKey)->postJson('/api/v1/payment-orders', $payload)
+            ->assertCreated()->assertJsonPath('external_order_id', 'LEAVE-2026-001')
+            ->assertJsonStructure(['checkout_url', 'qr_url']);
+
+        $this->withHeader('X-API-Key', $apiKey)->postJson('/api/v1/payment-orders', $payload)
+            ->assertOk()->assertJsonPath('payment_order_id', $created->json('payment_order_id'));
+
+        $this->get('/pay/'.$created->json('payment_order_id'))->assertForbidden();
+        $this->get($created->json('checkout_url'))->assertOk()->assertSee('Waiting for payment confirmation');
+        $this->get($created->json('qr_url'))->assertOk()->assertHeader('content-type', 'image/png');
     }
 
     public function test_payment_types_search_and_qr_output_work(): void
