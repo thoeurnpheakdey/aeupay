@@ -53,7 +53,7 @@
             <a class="nav-link submenu-toggle" data-bs-toggle="collapse" href="#report-menu"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 20V9M10 20V4M16 20v-7M22 20H2"/></svg><span class="nav-text">Reports</span><span class="nav-expand ms-auto">›</span></a>
             <div class="collapse sidebar-submenu" id="report-menu"><a href="{{ route('reports') }}">All Payments</a><a href="{{ route('reports', ['status' => 'draft']) }}">Draft</a><a href="{{ route('reports', ['status' => 'pending']) }}">Pending</a><a href="{{ route('reports', ['status' => 'expired']) }}">Expired / Cancelled</a><a href="{{ route('reports', ['status' => 'success']) }}">Success</a><a href="{{ route('reports', ['focus' => 'student']) }}">Student</a><a href="{{ route('reports', ['focus' => 'revenue']) }}">Revenue Stream</a></div>
             <a class="nav-link submenu-toggle" data-bs-toggle="collapse" href="#setting-menu"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 1 1-7-7 7 7 0 0 1 7 7Z"/></svg><span class="nav-text">Settings</span><span class="nav-expand ms-auto">›</span></a>
-            <div class="collapse sidebar-submenu" id="setting-menu"><a href="{{ route('settings') }}#payway">PayWay Link</a><a href="{{ route('settings') }}#telegram">Telegram Bot</a></div>
+            <div class="collapse sidebar-submenu" id="setting-menu"><a href="{{ route('settings.payway') }}">PayWay Link</a><a href="{{ route('settings.integrations') }}">API Integrations</a><a href="{{ route('settings.telegram') }}">Telegram Bot</a></div>
         </nav>
     </aside>
 

@@ -64,6 +64,9 @@ class PaymentGatewayApiTest extends TestCase
         $this->get('/payment-orders')->assertOk()->assertSee('Create Payment Order');
         $this->get('/reports')->assertOk()->assertSee('Payment Reports');
         $this->get('/settings')->assertOk()->assertSee('ABA PayWay');
+        $this->get('/settings/payway')->assertOk()->assertSee('PayWay Settings')->assertDontSee('Private System Integrations');
+        $this->get('/settings/api-integrations')->assertOk()->assertSee('API Integrations')->assertDontSee('Telegram Bot Settings');
+        $this->get('/settings/telegram')->assertOk()->assertSee('Telegram Bot Settings')->assertDontSee('ABA PayWay Link');
     }
 
     public function test_payment_order_crud_encrypts_student_id_and_reports_revenue(): void
