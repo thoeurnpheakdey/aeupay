@@ -248,6 +248,65 @@ class PaymentGatewayApiTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_payway_link_gateway_generates_dynamic_khqr_and_verifies_payment(): void
+    {
+        Http::fake([
+            'http://127.0.0.1:5000/api/create-tran' => Http::response([
+                'success' => true,
+                'tran_id' => 'PW-LINK-100',
+                'client_id' => 'client-100',
+                'token' => 'gateway-token',
+                'qr_string' => '000201010212DYNAMIC-KHQR6304ABCD',
+                'qr_code' => 'data:image/png;base64,DYNAMIC',
+                'abapay_deeplink' => 'abamobilebank://ababank.com?type=payway&qrcode=DYNAMIC',
+                'expire_in' => 300,
+            ]),
+            'http://127.0.0.1:5000/api/check-payment-status' => Http::response([
+                'success' => true,
+                'isPaid' => true,
+                'status' => 'approved',
+                'data' => [
+                    'action' => 'approved',
+                    'tran_id' => 'PW-LINK-100',
+                    'amount' => 7.5,
+                    'currency' => 'USD',
+                    'transaction_ref' => 'ABA-100',
+                ],
+            ]),
+        ]);
+        GatewaySetting::create(['key' => 'aba_payway_link', 'value' => 'https://link.payway.com.kh/AEUTEST']);
+        GatewaySetting::create(['key' => 'payway_gateway_url', 'value' => 'http://127.0.0.1:5000']);
+        GatewaySetting::create(['key' => 'payway_gateway_api_key', 'value' => 'private-key', 'is_secret' => true]);
+
+        $user = User::factory()->create(['password' => 'secret-password']);
+        $auth = $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'secret-password'])->json('access_token');
+        $orderId = $this->withToken($auth)->postJson('/api/payment-orders', [
+            'student_id' => 'DYNAMIC-100',
+            'payment_type' => 'parking',
+            'amount' => 7.5,
+            'currency' => 'USD',
+        ])->json('payment_order_id');
+
+        $this->withToken($auth)->postJson('/api/payment-orders/'.$orderId.'/payway')
+            ->assertOk()
+            ->assertJsonPath('tran_id', 'PW-LINK-100')
+            ->assertJsonPath('qr_string', '000201010212DYNAMIC-KHQR6304ABCD')
+            ->assertJsonPath('verification_mode', 'automatic');
+
+        Http::assertSent(fn ($request) => $request->url() === 'http://127.0.0.1:5000/api/create-tran'
+            && $request->hasHeader('X-API-Key', 'private-key')
+            && $request['payment_link'] === 'https://link.payway.com.kh/AEUTEST'
+            && $request['amount'] === '7.50');
+
+        $this->withToken($auth)->getJson('/api/payment-orders/'.$orderId.'/payway/status')
+            ->assertOk()->assertJsonPath('status', 'paid');
+        $this->assertSame('success', PaymentOrder::where('payment_order_id', $orderId)->firstOrFail()->status);
+        Http::assertSent(fn ($request) => $request->url() === 'http://127.0.0.1:5000/api/check-payment-status'
+            && $request['tran_id'] === 'PW-LINK-100'
+            && $request['client_id'] === 'client-100'
+            && $request['token'] === 'gateway-token');
+    }
+
     public function test_user_can_update_profile_and_manage_profile_image(): void
     {
         Storage::fake('public');
