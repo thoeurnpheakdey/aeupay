@@ -17,7 +17,7 @@ Route::get('/payment-orders/{payment_order}/qr', PaymentQrController::class)->mi
 Route::post('/payway/webhook', [PayWayController::class, 'webhook'])->middleware('throttle:120,1');
 Route::get('/profile/photo/{user}', [ProfileController::class, 'photo'])->middleware('throttle:120,1');
 
-Route::prefix('v1')->middleware(['gateway.client', 'throttle:120,1'])->group(function () {
+Route::prefix('gateway')->middleware(['gateway.client', 'throttle:120,1'])->group(function () {
     Route::post('/payment-orders', [PrivatePaymentController::class, 'store']);
     Route::get('/payment-orders/{payment_order}', [PrivatePaymentController::class, 'show']);
 });

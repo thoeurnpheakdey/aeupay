@@ -110,7 +110,7 @@ AEUPay is a private central payment gateway. Create one API client per trusted e
 
 ## Create a payment order
 
-`POST /api/v1/payment-orders` with header `X-API-Key: aeu_...`
+`POST /api/gateway/payment-orders` with header `X-API-Key: aeu_...`
 
 ```json
 {
@@ -162,7 +162,7 @@ generates its KHQR, and redirects the student to the hosted checkout page.
 
 ## Check status
 
-`GET /api/v1/payment-orders/{payment_order_id}` with the same `X-API-Key` header. A client can only read its own orders.
+`GET /api/gateway/payment-orders/{payment_order_id}` with the same `X-API-Key` header. A client can only read its own orders.
 
 ## Signed payment callback
 

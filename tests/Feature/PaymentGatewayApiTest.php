@@ -124,7 +124,7 @@ class PaymentGatewayApiTest extends TestCase
 
         $apiKey = $clientResponse->json('api_key');
         $this->assertNotSame($apiKey, GatewayClient::firstOrFail()->api_key_hash);
-        $this->postJson('/api/v1/payment-orders', [])->assertUnauthorized();
+        $this->postJson('/api/gateway/payment-orders', [])->assertUnauthorized();
 
         $payload = [
             'external_order_id' => 'LEAVE-2026-001',
@@ -133,11 +133,11 @@ class PaymentGatewayApiTest extends TestCase
             'amount' => 2.50,
             'currency' => 'USD',
         ];
-        $created = $this->withHeader('X-API-Key', $apiKey)->postJson('/api/v1/payment-orders', $payload)
+        $created = $this->withHeader('X-API-Key', $apiKey)->postJson('/api/gateway/payment-orders', $payload)
             ->assertCreated()->assertJsonPath('external_order_id', 'LEAVE-2026-001')
             ->assertJsonStructure(['checkout_url', 'qr_url']);
 
-        $this->withHeader('X-API-Key', $apiKey)->postJson('/api/v1/payment-orders', $payload)
+        $this->withHeader('X-API-Key', $apiKey)->postJson('/api/gateway/payment-orders', $payload)
             ->assertOk()->assertJsonPath('payment_order_id', $created->json('payment_order_id'));
 
         $this->get('/pay/'.$created->json('payment_order_id'))->assertForbidden();
