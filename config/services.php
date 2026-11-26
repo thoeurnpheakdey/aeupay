@@ -9,7 +9,7 @@ return [
         'api_url' => env('PAYWAY_API_URL'),
         'expiration_minutes' => (int) env('PAYWAY_EXPIRATION_MINUTES', 5),
         'support_email' => env('PAYWAY_SUPPORT_EMAIL'),
-        'gateway_url' => env('PAYWAY_GATEWAY_URL'),
+        'gateway_url' => env('PAYWAY_GATEWAY_URL', 'http://127.0.0.1:5000'),
         'gateway_api_key' => env('PAYWAY_GATEWAY_API_KEY'),
     ],
 

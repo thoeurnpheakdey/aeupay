@@ -107,6 +107,7 @@ class PaymentGatewayApiTest extends TestCase
 
     public function test_private_system_can_create_idempotent_token_protected_checkout(): void
     {
+        config(['services.payway.gateway_url' => null]);
         $user = User::factory()->create(['password' => 'secret-password']);
         $adminToken = $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'secret-password'])->json('access_token');
         GatewaySetting::create(['key' => 'aba_payway_link', 'value' => 'https://link.payway.com.kh/aeu']);
@@ -224,6 +225,7 @@ class PaymentGatewayApiTest extends TestCase
     public function test_payway_link_can_generate_a_manual_payment_qr_without_api_credentials(): void
     {
         Http::fake();
+        config(['services.payway.gateway_url' => null]);
         GatewaySetting::create(['key' => 'aba_payway_link', 'value' => 'https://link.payway.com.kh/AEUTEST']);
 
         $user = User::factory()->create(['password' => 'secret-password']);
