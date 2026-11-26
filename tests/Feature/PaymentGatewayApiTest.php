@@ -142,6 +142,43 @@ class PaymentGatewayApiTest extends TestCase
         $this->get($created->json('qr_url'))->assertOk()->assertHeader('content-type', 'image/png');
     }
 
+    public function test_private_system_can_open_a_signed_payment_link_without_exposing_api_key(): void
+    {
+        config(['services.payway.gateway_url' => null]);
+        GatewaySetting::create(['key' => 'aba_payway_link', 'value' => 'https://link.payway.com.kh/aeu']);
+        $user = User::factory()->create(['password' => 'secret-password']);
+        $adminToken = $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'secret-password'])->json('access_token');
+        $credentials = $this->withToken($adminToken)->postJson('/api/gateway-clients', [
+            'name' => 'Leave Link System',
+            'code' => 'leave_link',
+            'callback_url' => 'https://student.example/api/payment-callback',
+        ])->assertCreated();
+
+        $parameters = [
+            'external_order_id' => 'LEAVE-LINK-001',
+            'student_id' => 'STU-LINK-001',
+            'payment_type' => 'leave_request',
+            'amount' => '1.00',
+            'currency' => 'USD',
+            'description' => 'Digital leave request',
+            'expires' => (string) (time() + 300),
+        ];
+        $parameters['signature'] = hash_hmac(
+            'sha512',
+            http_build_query($parameters, '', '&', PHP_QUERY_RFC3986),
+            $credentials->json('webhook_secret')
+        );
+
+        $redirect = $this->get('/connect/leave_link/pay?'.http_build_query($parameters, '', '&', PHP_QUERY_RFC3986))
+            ->assertRedirect();
+        $checkoutUrl = $redirect->headers->get('Location');
+        $this->get($checkoutUrl)->assertOk()->assertSee('Waiting for payment confirmation');
+        $this->assertSame('LEAVE-LINK-001', PaymentOrder::firstOrFail()->external_order_id);
+
+        $parameters['amount'] = '9.00';
+        $this->get('/connect/leave_link/pay?'.http_build_query($parameters, '', '&', PHP_QUERY_RFC3986))->assertForbidden();
+    }
+
     public function test_payment_types_search_and_qr_output_work(): void
     {
         $user = User::factory()->create(['password' => 'secret-password']);

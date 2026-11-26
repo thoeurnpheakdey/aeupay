@@ -125,6 +125,41 @@ AEUPay is a private central payment gateway. Create one API client per trusted e
 
 The response contains `payment_order_id`, `checkout_url`, and `qr_url`. Redirect the user to `checkout_url`. Repeating the same `external_order_id` for the same API client is idempotent and does not create another payment.
 
+## Signed payment link (no API request required)
+
+An integration may redirect a browser directly to:
+
+`GET /connect/{client_code}/pay`
+
+Required query parameters are `external_order_id`, `student_id`, `payment_type`,
+`amount`, `currency`, `description`, `expires`, and `signature`. `expires` is a
+Unix timestamp no more than 15 minutes in the future. Build the signature from
+the first seven fields in that exact order using RFC 3986 query encoding, then
+calculate a lowercase HMAC-SHA512 hex digest with the client's webhook secret.
+The API key is never included in this browser URL.
+
+```php
+$params = [
+    'external_order_id' => 'LEAVE-2026-001',
+    'student_id' => 'STU-001',
+    'payment_type' => 'leave_request',
+    'amount' => '1.00',
+    'currency' => 'USD',
+    'description' => 'Digital leave request',
+    'expires' => (string) (time() + 300),
+];
+$params['signature'] = hash_hmac(
+    'sha512',
+    http_build_query($params, '', '&', PHP_QUERY_RFC3986),
+    $_ENV['AEUPAY_WEBHOOK_SECRET']
+);
+$url = 'https://aeupay.navaseal.site/connect/leave_system/pay?'
+    .http_build_query($params, '', '&', PHP_QUERY_RFC3986);
+```
+
+AEUPay validates the signature and expiry, creates the idempotent payment order,
+generates its KHQR, and redirects the student to the hosted checkout page.
+
 ## Check status
 
 `GET /api/v1/payment-orders/{payment_order_id}` with the same `X-API-Key` header. A client can only read its own orders.

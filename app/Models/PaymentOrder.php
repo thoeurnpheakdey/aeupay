@@ -22,16 +22,17 @@ class PaymentOrder extends Model
     ];
 
     protected $fillable = [
-        'gateway_client_id', 'external_order_id', 'checkout_token_hash', 'callback_url', 'success_url', 'cancel_url',
+        'gateway_client_id', 'external_order_id', 'checkout_token_hash', 'checkout_access_token', 'callback_url', 'success_url', 'cancel_url',
         'student_id', 'payment_type', 'amount', 'currency', 'status', 'description',
         'khqr_text', 'qr_photo_url', 'qr_code_url', 'payment_url', 'provider_reference', 'provider_token',
         'expires_at', 'paid_at', 'metadata', 'created_by',
     ];
 
-    protected $hidden = ['student_id_hash', 'provider_token', 'checkout_token_hash'];
+    protected $hidden = ['student_id_hash', 'provider_token', 'checkout_token_hash', 'checkout_access_token'];
 
     protected $casts = [
         'student_id' => 'encrypted',
+        'checkout_access_token' => 'encrypted',
         'provider_token' => 'encrypted',
         'amount' => 'decimal:2',
         'expires_at' => 'datetime',

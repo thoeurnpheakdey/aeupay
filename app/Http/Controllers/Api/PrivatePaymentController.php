@@ -28,14 +28,14 @@ class PrivatePaymentController extends Controller
             'cancel_url' => ['nullable', 'url:https', 'max:2048'],
         ]);
         $existing = PaymentOrder::where('gateway_client_id', $client->id)->where('external_order_id', $data['external_order_id'])->first();
-        if ($existing) return response()->json($this->payload($existing, null));
+        if ($existing) return response()->json($this->payload($existing, $existing->checkout_access_token));
 
         $ownerId = User::query()->value('id');
         if (! $ownerId) return response()->json(['message' => 'Create an administrator account before accepting gateway orders.'], 503);
 
         $token = Str::random(64);
         $order = PaymentOrder::create(array_merge($data, [
-            'gateway_client_id' => $client->id, 'checkout_token_hash' => hash('sha256', $token),
+            'gateway_client_id' => $client->id, 'checkout_token_hash' => hash('sha256', $token), 'checkout_access_token' => $token,
             'currency' => $data['currency'] ?? 'USD', 'created_by' => $ownerId,
             'callback_url' => $data['callback_url'] ?? $client->callback_url,
             'success_url' => $data['success_url'] ?? $client->success_url,
